@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marathon Amsterdam — Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0a;--surface:#161616;--surface2:#1e1e1e;
+  --border:#272727;--border2:#363636;
+  --run:#4fc3f7;--bike:#c6f135;--gym:#f97316;
+  --text:#f2f2f2;--muted:#666;--muted2:#999;
+  --accent:#c6f135;--taper:#818cf8;--done:#4ade80;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;padding-bottom:80px;}
+
+.hdr{padding:18px 18px 12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-end;}
+.hdr h1{font-family:'Bebas Neue',sans-serif;font-size:42px;line-height:.9;color:var(--accent);}
+.hdr h1 span{display:block;color:var(--text);font-size:20px;}
+.cd{font-family:'Bebas Neue',sans-serif;font-size:28px;color:var(--accent);line-height:1;text-align:right;}
+.cd-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.hdr-right{display:flex;align-items:center;gap:8px;}
+.icon-btn{background:var(--surface2);border:1px solid var(--border2);color:var(--text);width:32px;height:32px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;transition:all .15s;}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+.overall{display:flex;align-items:center;gap:10px;padding:8px 18px;border-bottom:1px solid var(--border);}
+.overall .lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;white-space:nowrap;}
+.bar{flex:1;height:3px;background:var(--border2);border-radius:2px;overflow:hidden;}
+.bar-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .4s;}
+.bar-pct{font-size:11px;color:var(--accent);font-weight:700;min-width:30px;text-align:right;}
+
+.wnav{display:flex;align-items:center;gap:6px;padding:8px 18px;border-bottom:1px solid var(--border);}
+.narr{background:var(--surface2);border:1px solid var(--border2);color:var(--text);width:28px;height:28px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.chips{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none;}
+.chips::-webkit-scrollbar{display:none;}
+.chip{flex-shrink:0;padding:4px 10px;border-radius:20px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid var(--border2);background:var(--surface);color:var(--muted2);transition:all .15s;position:relative;}
+.chip.active{background:var(--accent);color:#000;border-color:var(--accent);}
+.chip.deload.active{background:var(--gym);border-color:var(--gym);}
+.chip.taper.active{background:var(--taper);border-color:var(--taper);color:#fff;}
+.chip.done-chip::after{content:'';position:absolute;top:-3px;right:-3px;width:7px;height:7px;background:var(--done);border-radius:50%;border:1px solid var(--bg);}
+
+.page{display:none;}.page.active{display:block;}
+
+/* ── STAT CARDS (big, clear) ── */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 10px;}
+.stat-card .sc-top{display:flex;align-items:baseline;gap:4px;margin-bottom:4px;}
+.stat-card .sc-num{font-family:'Bebas Neue',sans-serif;font-size:32px;line-height:1;}
+.stat-card .sc-unit{font-size:12px;color:var(--muted);font-weight:600;}
+.stat-card .sc-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;}
+.stat-card .sc-sub{font-size:9px;color:var(--muted2);margin-bottom:5px;}
+.sc-bar{height:4px;background:var(--border2);border-radius:2px;overflow:hidden;}
+.sc-bar-fill{height:100%;border-radius:2px;transition:width .4s;}
+.sc-num.run{color:var(--run);}.sc-num.bike{color:var(--bike);}.sc-num.gym{color:var(--gym);}
+
+.wview{padding:14px 18px;}
+.whead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.wtitle{font-family:'Bebas Neue',sans-serif;font-size:34px;line-height:1;color:var(--muted);}
+.wtitle span{color:var(--text);}
+.wbadge{padding:3px 10px;border-radius:20px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;}
+.bb{background:rgba(79,195,247,.12);color:var(--run);border:1px solid rgba(79,195,247,.3);}
+.bd{background:rgba(249,115,22,.12);color:var(--gym);border:1px solid rgba(249,115,22,.3);}
+.bt{background:rgba(129,140,248,.12);color:var(--taper);border:1px solid rgba(129,140,248,.3);}
+.br{background:var(--accent);color:#000;}
+
+.focus-box{background:var(--surface);border-left:3px solid var(--accent);padding:8px 12px;border-radius:0 6px 6px 0;font-size:11px;color:var(--muted2);margin-bottom:10px;}
+.focus-box strong{display:block;color:var(--text);font-size:12px;margin-bottom:1px;}
+
+.wprog{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.wprog .lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;white-space:nowrap;}
+.wprog .bar .bar-fill{background:var(--done);}
+.wprog .cnt{font-size:10px;color:var(--muted2);}
+
+.day-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:8px;}
+.day-col{display:flex;flex-direction:column;}
+.day-hdr{text-align:center;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:4px 0 5px;}
+.day-body{background:var(--surface);border:1px solid var(--border);border-radius:8px;min-height:52px;padding:4px;display:flex;flex-direction:column;gap:3px;}
+.day-body.empty{border-style:dashed;background:transparent;}
+
+.pill{border-radius:5px;padding:4px 5px;cursor:pointer;position:relative;border:1px solid transparent;transition:opacity .15s;}
+.pill.run{background:rgba(79,195,247,.18);border-color:rgba(79,195,247,.35);}
+.pill.bike{background:rgba(198,241,53,.12);border-color:rgba(198,241,53,.3);}
+.pill.gym{background:rgba(249,115,22,.15);border-color:rgba(249,115,22,.3);}
+.pill.race{background:var(--accent);border-color:var(--accent);}
+.pill.done{opacity:.4;}
+.pill.done::after{content:'✓';position:absolute;top:2px;right:3px;font-size:8px;color:var(--done);font-weight:700;}
+.pill-icon{font-size:12px;display:block;line-height:1;}
+.pill-name{font-size:8px;font-weight:700;line-height:1.2;margin-top:1px;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.pill.race .pill-name{color:#000;font-size:7px;}
+
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.leg{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--muted);}
+.leg-dot{width:8px;height:8px;border-radius:2px;}
+
+.detail-panel{background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:14px;margin-top:8px;}
+.dp-top{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;}
+.dp-icon{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.dp-icon.run{background:rgba(79,195,247,.18);}.dp-icon.bike{background:rgba(198,241,53,.12);}.dp-icon.gym{background:rgba(249,115,22,.18);}.dp-icon.race{background:var(--accent);}
+.dp-info{flex:1;}.dp-name{font-weight:700;font-size:15px;}.dp-detail{font-size:11px;color:var(--muted2);margin-top:2px;}
+.dp-close{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0;line-height:1;}
+.dp-actions{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+.dp-btn{flex:1;min-width:60px;padding:9px 6px;border-radius:8px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .15s;text-align:center;}
+.dp-btn.check{border-color:var(--done);color:var(--done);}
+.dp-btn.uncheck{border-color:var(--muted);color:var(--muted);}
+.dp-btn.move{border-color:var(--accent);color:var(--accent);}
+.dp-btn.edit-btn{border-color:var(--taper);color:var(--taper);}
+.dp-btn.del{border-color:#e55;color:#e55;flex:0 0 40px;min-width:40px;}
+
+.edit-form,.add-form{background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:12px;margin-top:8px;}
+.edit-form label,.add-form label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:4px;}
+.edit-form input,.add-form input,.add-form select{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:8px 10px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;margin-bottom:10px;}
+.edit-form input:focus,.add-form input:focus,.add-form select:focus{outline:none;border-color:var(--accent);}
+.edit-save,.add-save{width:100%;padding:10px;border-radius:8px;border:none;background:var(--accent);color:#000;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;}
+.add-cancel{width:100%;padding:8px;border-radius:8px;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;margin-top:6px;}
+
+.type-btns{display:flex;gap:6px;margin-bottom:10px;}
+.type-btn{flex:1;padding:8px 4px;border-radius:7px;border:1px solid var(--border2);background:var(--surface2);font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;text-align:center;transition:all .15s;}
+.type-btn.run-btn{color:var(--run);}.type-btn.bike-btn{color:var(--bike);}.type-btn.gym-btn{color:var(--gym);}
+.type-btn.sel{border-color:currentColor;background:var(--surface);}
+.type-btn:not(.sel){opacity:.35;}
+
+.day-picker{margin-top:8px;}
+.day-picker-title{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:7px;}
+.day-opts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}
+.day-opt{padding:9px 4px;border-radius:7px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:12px;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;text-align:center;transition:all .15s;}
+.day-opt:hover{border-color:var(--accent);color:var(--accent);}
+.day-opt.sel{background:var(--accent);color:#000;border-color:var(--accent);}
+.day-opt.noday{color:var(--muted);font-size:10px;font-weight:400;border-style:dashed;}
+
+.add-session-btn{width:100%;padding:10px;border-radius:8px;border:1px dashed var(--border2);background:transparent;color:var(--muted2);font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;margin-top:8px;transition:all .15s;}
+.add-session-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+/* OVERVIEW */
+.ovview{padding:16px 18px;}
+.ov-title{font-family:'Bebas Neue',sans-serif;font-size:36px;color:var(--text);margin-bottom:2px;}
+.ov-sub{font-size:11px;color:var(--muted);margin-bottom:14px;}
+.ov-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.ov-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;}
+.ov-card .val{font-family:'Bebas Neue',sans-serif;font-size:30px;line-height:1;}
+.ov-card .val.run{color:var(--run);}.ov-card .val.bike{color:var(--bike);}.ov-card .val.gym{color:var(--gym);}.ov-card .val.acc{color:var(--accent);}
+.ov-card .lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px;}
+.ov-card .sub{font-size:10px;color:var(--muted2);margin-top:3px;}
+
+.chart-section{margin-bottom:18px;}
+.chart-title{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:700;}
+.chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 8px 6px;}
+
+.ov-week-list{margin-top:4px;}
+.ov-week-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);}
+.ov-week-row:last-child{border-bottom:none;}
+.ov-wnum{font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--muted);width:30px;flex-shrink:0;}
+.ov-wbar-wrap{flex:1;height:5px;background:var(--border2);border-radius:3px;overflow:hidden;}
+.ov-wbar{height:100%;border-radius:3px;transition:width .4s;}
+.ov-wpct{font-size:10px;color:var(--muted2);width:30px;text-align:right;flex-shrink:0;}
+.ov-wdone{font-size:9px;color:var(--done);width:12px;text-align:center;flex-shrink:0;}
+
+
+
+
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--done);color:#000;padding:10px 20px;border-radius:20px;font-size:12px;font-weight:700;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div><h1><span>Marathon</span>Amsterdam</h1></div>
+  <div class="hdr-right">
+    <div style="text-align:right">
+      <div class="cd" id="cd">—</div>
+      <div class="cd-lbl">dagen tot race</div>
+    </div>
+    <button class="icon-btn" id="menu-btn" title="Overzicht">📊</button>
+  </div>
+</div>
+
+<div class="overall">
+  <div class="lbl">Totaal</div>
+  <div class="bar"><div class="bar-fill" id="overall-fill" style="width:0%"></div></div>
+  <div class="bar-pct" id="overall-pct">0%</div>
+</div>
+
+
+
+<div class="wnav" id="wnav-bar">
+  <button class="narr" id="prev">‹</button>
+  <div class="chips" id="chips"></div>
+  <button class="narr" id="next">›</button>
+</div>
+
+<div class="page active" id="page-week">
+  <div class="wview" id="wview"></div>
+</div>
+<div class="page" id="page-overview">
+  <div class="ovview" id="ovview"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DAYS=['Ma','Di','Wo','Do','Vr','Za','Zo'];
+const RACE_DATE=new Date('2026-10-18');
+const START=new Date('2026-05-25');
+
+function parseKm(d){const m=(d||'').match(/(\d+(?:\.\d+)?)\s*km/i);return m?parseFloat(m[1]):0;}
+function parseMin(d){const m=(d||'').match(/(\d+)\s*min/i);return m?parseInt(m[1]):0;}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ── WEEK TEMPLATES ──
+const WEEKS=[
+  {w:1,ph:'build',lbl:'25 mei',focus:'Aerobe basis leggen. Alles Z2, geen haast.',s:[
+    {t:'run',n:'Duurloop',d:'8 km Z2 · ~6:50–7:20/km',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'12 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'45 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:2,ph:'build',lbl:'1 jun',focus:'Lange loop naar 14 km. Zelfde ritme.',s:[
+    {t:'run',n:'Duurloop',d:'8 km Z2',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'14 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'50 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:3,ph:'build',lbl:'8 jun',focus:'Fiets iets langer. Lange loop 16 km.',s:[
+    {t:'run',n:'Duurloop',d:'8 km Z2',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'70 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'16 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:4,ph:'deload',lbl:'15 jun',focus:'Deload: volume -25%. Lichaam adapteert.',s:[
+    {t:'run',n:'Duurloop',d:'6 km Z2',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'45 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'12 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'40 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Licht — deload',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Licht — deload',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Licht — deload',i:'💪',day:'Vr'},
+  ]},
+  {w:5,ph:'build',lbl:'22 jun',focus:'Eerste temposessie! 3 km op ~5:45/km.',s:[
+    {t:'run',n:'Tempoloop',d:'10 km · 3 km ~5:45/km',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'75 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'18 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'70 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:6,ph:'build',lbl:'29 jun',focus:'Tempo langer. Lange loop 20 km.',s:[
+    {t:'run',n:'Tempoloop',d:'10 km · 4 km ~5:45/km',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'75 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'20 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'75 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:7,ph:'build',lbl:'6 jul',focus:'22 km lange loop. Tempo naar ~5:40/km.',s:[
+    {t:'run',n:'Tempoloop',d:'12 km · 5 km ~5:40/km',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'80 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'22 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'80 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:8,ph:'deload',lbl:'13 jul',focus:'Deload. Herstellen voor fase 2.',s:[
+    {t:'run',n:'Tempoloop',d:'10 km · 3 km rustig',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'18 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Licht — deload',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Licht — deload',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Licht — deload',i:'💪',day:'Vr'},
+  ]},
+  {w:9,ph:'build',lbl:'20 jul',focus:'Fase 2! 24 km. Tempo naar ~5:35/km.',s:[
+    {t:'run',n:'Tempoloop',d:'12 km · 6 km ~5:35/km',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'85 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'24 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'80 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:10,ph:'build',lbl:'27 jul',focus:'26 km — eerste grote mijlpaal.',s:[
+    {t:'run',n:'Tempoloop',d:'12 km · 6 km ~5:35/km',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'85 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'26 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'85 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:11,ph:'build',lbl:'3 aug',focus:'28 km. Goed op weg!',s:[
+    {t:'run',n:'Tempoloop',d:'12 km · 7 km ~5:30/km',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'90 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'28 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'85 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:12,ph:'deload',lbl:'10 aug',focus:'Deload. Herstel voor de laatste zware weken.',s:[
+    {t:'run',n:'Tempoloop',d:'10 km · 4 km rustig',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'20 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Licht — deload',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Licht — deload',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Licht — deload',i:'💪',day:'Vr'},
+  ]},
+  {w:13,ph:'build',lbl:'17 aug',focus:'30 km! Langste run tot nu toe.',s:[
+    {t:'run',n:'Tempoloop',d:'12 km · 7 km ~5:30/km',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'90 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'30 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'90 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:14,ph:'build',lbl:'24 aug',focus:'32 km — piek. Na deze run ben je er klaar voor.',s:[
+    {t:'run',n:'Tempoloop',d:'12 km · 8 km ~5:25/km',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'90 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'32 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'90 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:15,ph:'build',lbl:'31 aug',focus:'Marathontempo op race pace ~5:40/km.',s:[
+    {t:'run',n:'Tempoloop',d:'10 km · 6 km marathontempo',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'75 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'30 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'75 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Chest · Shoulders · Triceps',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Back · Biceps',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Full upper + core',i:'💪',day:'Vr'},
+  ]},
+  {w:16,ph:'deload',lbl:'7 sep',focus:'Laatste deload voor taper. Benen sparen.',s:[
+    {t:'run',n:'Tempoloop',d:'10 km · 4 km rustig',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'22 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Licht',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Licht',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Licht',i:'💪',day:'Vr'},
+  ]},
+  {w:17,ph:'taper',lbl:'14 sep',focus:'Taper start. Volume daalt, kwaliteit blijft.',s:[
+    {t:'run',n:'Tempoloop',d:'10 km · 5 km marathontempo',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'60 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'26 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'55 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Normaal gewicht',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Normaal gewicht',i:'💪',day:'Do'},
+    {t:'gym',n:'Gym Upper',d:'Licht',i:'💪',day:'Vr'},
+  ]},
+  {w:18,ph:'taper',lbl:'21 sep',focus:'Volume verder omlaag. Fris blijven.',s:[
+    {t:'run',n:'Tempoloop',d:'8 km · 4 km marathontempo',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'50 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'20 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'40 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Licht',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Licht',i:'💪',day:'Do'},
+  ]},
+  {w:19,ph:'taper',lbl:'28 sep',focus:'Bijna daar. Kort en scherp. Geen stress.',s:[
+    {t:'run',n:'Tempoloop',d:'8 km · 3 km marathontempo',i:'🏃',day:'Di'},
+    {t:'bike',n:'Fietsrit',d:'40 min Z2',i:'🚴',day:'Ma'},
+    {t:'run',n:'Lange loop',d:'16 km Z2',i:'🏃',day:'Zo'},
+    {t:'bike',n:'Fietsrit',d:'35 min Z2',i:'🚴',day:'Za'},
+    {t:'gym',n:'Gym Push',d:'Heel licht',i:'💪',day:'Wo'},
+    {t:'gym',n:'Gym Pull',d:'Heel licht',i:'💪',day:'Do'},
+  ]},
+  {w:20,ph:'taper',lbl:'5 okt',focus:'Race week prep. Slaap, eten, rust.',s:[
+    {t:'run',n:'Rustige run',d:'6 km Z2',i:'🏃',day:'Di'},
+    {t:'bike',n:'Losrijden',d:'20 min losmaken',i:'🚴',day:'Wo'},
+    {t:'run',n:'Activering',d:'4 km · 2 km marathontempo',i:'🏃',day:'Vr'},
+  ]},
+  {w:21,ph:'race',lbl:'12 okt',focus:'🏁 Race week. Rust, eten, slapen. Zondag 19 oktober!',s:[
+    {t:'run',n:'Activering',d:'4 km rustig',i:'🏃',day:'Di'},
+    {t:'run',n:'2 km scherp',d:'Even voelen',i:'🏃',day:'Vr'},
+    {t:'race',n:'MARATHON!',d:'42.2 km · Zondag 19 okt · < 4:00',i:'🏁',day:'Zo'},
+  ]},
+];
+
+// ── STATE ──
+let state={};
+let curW=1;
+let openPillId=null;
+let showDayPicker=false;
+let showEditForm=false;
+let showAddForm=false;
+let addType='run';
+let curPage='week';
+
+function loadState(){try{const s=localStorage.getItem('mara_v5');if(s)state=JSON.parse(s);}catch(e){}}
+function saveState(){try{localStorage.setItem('mara_v5',JSON.stringify(state));}catch(e){}}
+
+function initWeek(w){
+  if(!state[w.w]){
+    state[w.w]={sessions:w.s.map((s,i)=>({...s,id:w.w+'_'+i,done:false}))};
+  }
+}
+function getSessions(wn){return(state[wn]&&state[wn].sessions)||[];}
+
+// ── STATS — always computed live from session data ──
+function weekStats(wn){
+  const ss=getSessions(wn);
+  let runKm=0,bikeMin=0,gymCount=0,runDone=0,bikeDone=0,gymDone=0;
+  ss.forEach(s=>{
+    if(s.t==='run'||s.t==='race'){
+      const km=parseKm(s.d);
+      runKm+=km;
+      if(s.done)runDone+=km;
+    }
+    if(s.t==='bike'){
+      const m=parseMin(s.d);
+      bikeMin+=m;
+      if(s.done)bikeDone+=m;
+    }
+    if(s.t==='gym'){
+      gymCount++;
+      if(s.done)gymDone++;
+    }
+  });
+  return{runKm,bikeMin,gymCount,runDone,bikeDone,gymDone};
+}
+
+
+
+// ── UI HELPERS ──
+function updateCountdown(){
+  document.getElementById('cd').textContent=Math.max(0,Math.ceil((RACE_DATE-new Date())/86400000));
+}
+function updateOverall(){
+  let total=0,done=0;
+  WEEKS.forEach(w=>getSessions(w.w).forEach(s=>{total++;if(s.done)done++;}));
+  const pct=total?Math.round(done/total*100):0;
+  document.getElementById('overall-fill').style.width=pct+'%';
+  document.getElementById('overall-pct').textContent=pct+'%';
+}
+function renderChips(){
+  const el=document.getElementById('chips');el.innerHTML='';
+  WEEKS.forEach(w=>{
+    const ss=getSessions(w.w);
+    const allDone=ss.length>0&&ss.every(s=>s.done);
+    const c=document.createElement('div');
+    c.className='chip'+(w.ph==='deload'?' deload':'')+(w.ph==='taper'||w.ph==='race'?' taper':'')+(w.w===curW?' active':'')+(allDone?' done-chip':'');
+    c.textContent='W'+w.w;
+    c.onclick=()=>{curW=w.w;openPillId=null;showDayPicker=false;showEditForm=false;showAddForm=false;curPage='week';showPage('week');render();window.scrollTo({top:0,behavior:'smooth'});};
+    el.appendChild(c);
+  });
+}
+function showPage(p){
+  curPage=p;
+  document.getElementById('page-week').classList.toggle('active',p==='week');
+  document.getElementById('page-overview').classList.toggle('active',p==='overview');
+  document.getElementById('wnav-bar').style.display=p==='week'?'':'none';
+}
+
+// ── WEEK PAGE ──
+function renderWeek(){
+  const wt=WEEKS.find(w=>w.w===curW);
+  const ss=getSessions(curW);
+  const doneCount=ss.filter(s=>s.done).length;
+  const pct=ss.length?Math.round(doneCount/ss.length*100):0;
+  const badgeCls={build:'bb',deload:'bd',taper:'bt',race:'br'};
+  const badgeLbl={build:'Opbouw',deload:'Deload 🔄',taper:'Taper 📉',race:'🏁 Race week'};
+  const st=weekStats(curW);
+
+  // Big stat cards — always live
+  const runPct=st.runKm>0?Math.round(st.runDone/st.runKm*100):0;
+  const bikePct=st.bikeMin>0?Math.round(st.bikeDone/st.bikeMin*100):0;
+  const gymPct=st.gymCount>0?Math.round(st.gymDone/st.gymCount*100):0;
+
+  const statsHTML=`<div class="stats-grid">
+    <div class="stat-card">
+      <div class="sc-top"><div class="sc-num run">${st.runKm}</div><div class="sc-unit">km</div></div>
+      <div class="sc-label">🏃 Hardlopen</div>
+      <div class="sc-sub">${st.runDone} / ${st.runKm} km klaar</div>
+      <div class="sc-bar"><div class="sc-bar-fill" style="width:${runPct}%;background:var(--run)"></div></div>
+    </div>
+    <div class="stat-card">
+      <div class="sc-top"><div class="sc-num bike">${st.bikeMin}</div><div class="sc-unit">min</div></div>
+      <div class="sc-label">🚴 Fietsen</div>
+      <div class="sc-sub">${st.bikeDone} / ${st.bikeMin} min klaar</div>
+      <div class="sc-bar"><div class="sc-bar-fill" style="width:${bikePct}%;background:var(--bike)"></div></div>
+    </div>
+    <div class="stat-card">
+      <div class="sc-top"><div class="sc-num gym">${st.gymCount}</div><div class="sc-unit">x</div></div>
+      <div class="sc-label">💪 Gym</div>
+      <div class="sc-sub">${st.gymDone} / ${st.gymCount} klaar</div>
+      <div class="sc-bar"><div class="sc-bar-fill" style="width:${gymPct}%;background:var(--gym)"></div></div>
+    </div>
+  </div>`;
+
+  // Day grid
+  const byDay={};DAYS.forEach(d=>byDay[d]=[]);
+  ss.forEach(s=>{const d=s.day||'—';if(byDay[d])byDay[d].push(s);});
+  const dayColsHTML=DAYS.map(day=>{
+    const ds=byDay[day]||[];
+    const pills=ds.map(s=>`<div class="pill ${s.t} ${s.done?'done':''}" onclick="selectPill('${s.id}',event)">
+      <span class="pill-icon">${s.i}</span>
+      <div class="pill-name">${s.n.split(' ')[0]}</div>
+    </div>`).join('');
+    return`<div class="day-col"><div class="day-hdr">${day}</div><div class="day-body ${ds.length===0?'empty':''}">${pills}</div></div>`;
+  }).join('');
+
+  // Detail panel
+  let detailHTML='';
+  if(openPillId){
+    const s=ss.find(s=>s.id===openPillId);
+    if(s){
+      const dayPickHTML=showDayPicker?`<div class="day-picker">
+        <div class="day-picker-title">Verplaats naar dag:</div>
+        <div class="day-opts">
+          ${DAYS.map(d=>`<button class="day-opt ${s.day===d?'sel':''}" onclick="setDay('${s.id}','${d}')">${d}</button>`).join('')}
+          <button class="day-opt noday" onclick="setDay('${s.id}',null)">Geen dag</button>
+        </div></div>`:'';
+      const editHTML=showEditForm?`<div class="edit-form">
+        <label>Naam</label><input id="edit-name" value="${s.n.replace(/"/g,'&quot;')}">
+        <label>Details (bijv. 10 km Z2 of 60 min Z2)</label><input id="edit-detail" value="${s.d.replace(/"/g,'&quot;')}">
+        <div style="display:flex;gap:8px;"><button class="edit-save" onclick="saveEdit('${s.id}')">Opslaan</button>
+        <button class="add-cancel" style="flex:0.5" onclick="showEditForm=false;render()">✕</button></div>
+      </div>`:'';
+      detailHTML=`<div class="detail-panel">
+        <div class="dp-top">
+          <div class="dp-icon ${s.t}">${s.i}</div>
+          <div class="dp-info"><div class="dp-name">${s.n}</div><div class="dp-detail">${s.d}</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">${s.day||'Geen dag gepland'}</div></div>
+          <button class="dp-close" onclick="selectPill(null)">×</button>
+        </div>
+        <div class="dp-actions">
+          <button class="dp-btn ${s.done?'uncheck':'check'}" onclick="toggleDone('${s.id}')">${s.done?'↩ Herstel':'✓ Klaar'}</button>
+          <button class="dp-btn move" onclick="toggleDayPicker()">📅 Dag</button>
+          <button class="dp-btn edit-btn" onclick="toggleEditForm()">✏️ Edit</button>
+          <button class="dp-btn del" onclick="deleteSession('${s.id}')">🗑</button>
+        </div>
+        ${dayPickHTML}${editHTML}
+      </div>`;
+    }
+  }
+
+  // Add form
+  const addHTML=showAddForm?`<div class="add-form">
+    <div style="font-weight:700;font-size:13px;margin-bottom:10px;">Sessie toevoegen</div>
+    <div class="type-btns">
+      <button class="type-btn run-btn ${addType==='run'?'sel':''}" onclick="setAddType('run')">🏃 Lopen</button>
+      <button class="type-btn bike-btn ${addType==='bike'?'sel':''}" onclick="setAddType('bike')">🚴 Fietsen</button>
+      <button class="type-btn gym-btn ${addType==='gym'?'sel':''}" onclick="setAddType('gym')">💪 Gym</button>
+    </div>
+    <label>Naam</label>
+    <input id="add-name" placeholder="${addType==='run'?'Duurloop':addType==='bike'?'Fietsrit':'Gym sessie'}">
+    <label>Details ${addType==='run'?'(bijv. 10 km Z2)':addType==='bike'?'(bijv. 60 min Z2)':'(bijv. Chest · Shoulders)'}</label>
+    <input id="add-detail" placeholder="${addType==='run'?'10 km Z2':addType==='bike'?'60 min Z2':'Chest · Shoulders'}">
+    <label>Dag</label>
+    <select id="add-day">${DAYS.map(d=>`<option value="${d}">${d}</option>`).join('')}<option value="">Geen dag</option></select>
+    <button class="add-save" onclick="addSession()">Toevoegen</button>
+    <button class="add-cancel" onclick="showAddForm=false;render()">Annuleer</button>
+  </div>`:
+  `<button class="add-session-btn" onclick="showAddForm=true;render()">+ Sessie toevoegen deze week</button>`;
+
+  document.getElementById('wview').innerHTML=`
+    <div class="whead">
+      <div><div class="wtitle">WEEK <span>${wt.w}</span></div>
+      <div style="font-size:10px;color:var(--muted);margin-top:1px">${wt.lbl}</div></div>
+      <span class="wbadge ${badgeCls[wt.ph]}">${badgeLbl[wt.ph]}</span>
+    </div>
+    <div class="focus-box"><strong>💡 Focus</strong>${wt.focus}</div>
+    <div class="wprog">
+      <div class="lbl">Week</div>
+      <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <div class="cnt">${doneCount}/${ss.length}</div>
+    </div>
+    ${statsHTML}
+    <div class="legend">
+      <div class="leg"><div class="leg-dot" style="background:rgba(79,195,247,.5)"></div>Lopen</div>
+      <div class="leg"><div class="leg-dot" style="background:rgba(198,241,53,.5)"></div>Fietsen</div>
+      <div class="leg"><div class="leg-dot" style="background:rgba(249,115,22,.5)"></div>Gym</div>
+      <div class="leg" style="color:var(--done)"><div class="leg-dot" style="background:var(--done);opacity:.5"></div>Klaar ✓</div>
+    </div>
+    <div class="day-grid">${dayColsHTML}</div>
+    ${detailHTML}
+    ${addHTML}
+  `;
+}
+
+function selectPill(id,e){
+  if(e)e.stopPropagation();
+  openPillId=openPillId===id?null:id;
+  showDayPicker=false;showEditForm=false;
+  render();
+}
+function toggleDayPicker(){showDayPicker=!showDayPicker;showEditForm=false;render();}
+function toggleEditForm(){showEditForm=!showEditForm;showDayPicker=false;render();}
+
+function toggleDone(id){
+  const s=getSessions(curW).find(s=>s.id===id);
+  if(s){s.done=!s.done;saveState();render();}
+}
+function setDay(id,day){
+  const s=getSessions(curW).find(s=>s.id===id);
+  if(s){s.day=day||null;saveState();showDayPicker=false;render();}
+}
+function saveEdit(id){
+  const s=getSessions(curW).find(s=>s.id===id);
+  if(s){
+    const n=document.getElementById('edit-name');
+    const d=document.getElementById('edit-detail');
+    if(n&&n.value.trim())s.n=n.value.trim();
+    if(d)s.d=d.value.trim();
+    saveState();showEditForm=false;render();
+    showToast('✓ Sessie bijgewerkt');
+  }
+}
+function deleteSession(id){
+  if(!state[curW])return;
+  state[curW].sessions=state[curW].sessions.filter(s=>s.id!==id);
+  openPillId=null;saveState();render();
+  showToast('🗑 Sessie verwijderd');
+}
+function setAddType(t){addType=t;render();}
+function addSession(){
+  const n=document.getElementById('add-name');
+  const d=document.getElementById('add-detail');
+  const day=document.getElementById('add-day');
+  if(!n||!n.value.trim())return;
+  const icons={run:'🏃',bike:'🚴',gym:'💪'};
+  const newS={t:addType,n:n.value.trim(),d:d?d.value.trim():'',i:icons[addType]||'⚡',day:day&&day.value?day.value:null,id:curW+'_'+Date.now(),done:false};
+  if(!state[curW])state[curW]={sessions:[]};
+  state[curW].sessions.push(newS);
+  saveState();showAddForm=false;render();
+  showToast('✓ Sessie toegevoegd');
+}
+
+document.addEventListener('click',e=>{
+  if(openPillId&&!e.target.closest('.pill')&&!e.target.closest('.detail-panel')){
+    openPillId=null;showDayPicker=false;showEditForm=false;render();
+  }
+});
+
+// ── OVERVIEW PAGE ──
+function renderOverview(){
+  // Always live-computed
+  let totalRunKm=0,totalBikeMin=0,totalGym=0,totalDone=0,totalAll=0;
+  const runByWeek=[],bikeByWeek=[],pctByWeek=[];
+
+  WEEKS.forEach(w=>{
+    const ss=getSessions(w.w);
+    const st=weekStats(w.w);
+    totalRunKm+=st.runKm;
+    totalBikeMin+=st.bikeMin;
+    totalGym+=st.gymCount;
+    totalAll+=ss.length;
+    totalDone+=ss.filter(s=>s.done).length;
+    runByWeek.push(st.runDone);
+    bikeByWeek.push(Math.round(st.bikeDone/60*10)/10);
+    pctByWeek.push(ss.length?Math.round(ss.filter(s=>s.done).length/ss.length*100):0);
+  });
+
+  const totalPct=totalAll?Math.round(totalDone/totalAll*100):0;
+  const totalBikeH=Math.round(totalBikeMin/60*10)/10;
+
+  const weekRowsHTML=WEEKS.map((w,i)=>{
+    const ss=getSessions(w.w);
+    const pct=ss.length?Math.round(ss.filter(s=>s.done).length/ss.length*100):0;
+    const allDone=pct===100&&ss.length>0;
+    const col=w.ph==='deload'?'var(--gym)':w.ph==='taper'||w.ph==='race'?'var(--taper)':'var(--run)';
+    return`<div class="ov-week-row">
+      <div class="ov-wnum" style="cursor:pointer;color:${w.w===curW?'var(--accent)':'var(--muted)'}"
+        onclick="goWeek(${w.w})">W${w.w}</div>
+      <div style="flex:1"><div class="ov-wbar-wrap"><div class="ov-wbar" style="width:${pct}%;background:${col}"></div></div></div>
+      <div class="ov-wpct" style="color:${pct===100?'var(--done)':'var(--muted2)'}">${pct}%</div>
+      <div class="ov-wdone">${allDone?'✓':''}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('ovview').innerHTML=`
+    <div class="ov-title">Overzicht</div>
+    <div class="ov-sub">21 weken · Marathon Amsterdam 19 oktober</div>
+    <div class="ov-cards">
+      <div class="ov-card"><div class="val run">${totalRunKm} <span style="font-size:14px">km</span></div><div class="lbl">🏃 km gepland totaal</div><div class="sub">${totalDone} sessies afgevinkt</div></div>
+      <div class="ov-card"><div class="val bike">${totalBikeH}<span style="font-size:14px">u</span></div><div class="lbl">🚴 fietsen gepland</div><div class="sub">${totalBikeMin} min totaal</div></div>
+      <div class="ov-card"><div class="val gym">${totalGym}</div><div class="lbl">💪 gym sessies</div></div>
+      <div class="ov-card"><div class="val acc">${totalPct}%</div><div class="lbl">✓ compleet</div><div class="sub">${totalDone}/${totalAll} sessies</div></div>
+    </div>
+    <div class="chart-section">
+      <div class="chart-title">📈 km hardlopen per week (klaar)</div>
+      <div class="chart-wrap"><canvas id="c-run" height="130"></canvas></div>
+    </div>
+    <div class="chart-section">
+      <div class="chart-title">🚴 uur fietsen per week (klaar)</div>
+      <div class="chart-wrap"><canvas id="c-bike" height="110"></canvas></div>
+    </div>
+    <div class="chart-section">
+      <div class="chart-title">✅ % afgevinkt per week</div>
+      <div class="chart-wrap"><canvas id="c-pct" height="110"></canvas></div>
+    </div>
+    <div class="chart-section">
+      <div class="chart-title">Voortgang per week <span style="font-size:9px;color:var(--muted)">(tik om naar week te gaan)</span></div>
+      <div class="ov-week-list">${weekRowsHTML}</div>
+    </div>
+    
+  `;
+
+  drawChart('c-run',WEEKS.map(w=>'W'+w.w),runByWeek,'#4fc3f7','km');
+  drawChart('c-bike',WEEKS.map(w=>'W'+w.w),bikeByWeek,'#c6f135','u');
+  drawChart('c-pct',WEEKS.map(w=>'W'+w.w),pctByWeek,'#4ade80','%');
+}
+
+function goWeek(w){
+  curW=w;curPage='week';openPillId=null;showPage('week');render();window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function drawChart(id,labels,data,color,unit){
+  const canvas=document.getElementById(id);if(!canvas)return;
+  const dpr=window.devicePixelRatio||1;
+  const W=canvas.parentElement.clientWidth-20;
+  const H=parseInt(canvas.getAttribute('height'));
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  canvas.style.width=W+'px';canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+  const pad={l:30,r:8,t:8,b:22};
+  const cW=W-pad.l-pad.r;const cH=H-pad.t-pad.b;
+  const max=Math.max(...data,0.1);
+  const n=data.length;
+  const barW=Math.max(2,cW/n*0.55);
+  const gap=cW/n;
+  // grid
+  ctx.strokeStyle='#272727';ctx.lineWidth=1;
+  [0,.5,1].forEach(f=>{
+    const y=pad.t+cH*(1-f);
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cW,y);ctx.stroke();
+    if(f>0){ctx.fillStyle='#555';ctx.font='9px sans-serif';ctx.textAlign='right';ctx.fillText(Math.round(max*f)+unit,pad.l-3,y+3);}
+  });
+  // bars
+  data.forEach((v,i)=>{
+    const x=pad.l+i*gap+(gap-barW)/2;
+    const bh=cH*(v/max);const y=pad.t+cH-bh;
+    const hex=Math.round((v>0?.85:.12)*255).toString(16).padStart(2,'0');
+    ctx.fillStyle=color+hex;
+    const r=Math.min(3,barW/2);
+    ctx.beginPath();
+    if(bh<1){ctx.fillRect(x,y,barW,Math.max(bh,1));}
+    else{
+      ctx.moveTo(x+r,y);ctx.lineTo(x+barW-r,y);
+      ctx.quadraticCurveTo(x+barW,y,x+barW,y+r);
+      ctx.lineTo(x+barW,y+bh);ctx.lineTo(x,y+bh);ctx.lineTo(x,y+r);
+      ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();ctx.fill();
+    }
+  });
+  // x labels every 3
+  ctx.fillStyle='#555';ctx.font='8px sans-serif';ctx.textAlign='center';
+  labels.forEach((l,i)=>{if(i%3===0)ctx.fillText(l,pad.l+i*gap+gap/2,H-5);});
+}
+
+// ── INIT ──
+document.getElementById('menu-btn').onclick=()=>{
+  if(curPage==='week'){showPage('overview');renderOverview();}
+  else{showPage('week');render();}
+};
+document.getElementById('prev').onclick=()=>{if(curW>1){curW--;openPillId=null;render();window.scrollTo({top:0,behavior:'smooth'});}};
+document.getElementById('next').onclick=()=>{if(curW<21){curW++;openPillId=null;render();window.scrollTo({top:0,behavior:'smooth'});}};
+
+function findCurWeek(){
+  const now=new Date();
+  for(let i=WEEKS.length-1;i>=0;i--){
+    const d=new Date(START);d.setDate(d.getDate()+(WEEKS[i].w-1)*7);
+    if(now>=d)return WEEKS[i].w;
+  }
+  return 1;
+}
+
+function render(){
+  updateCountdown();
+  WEEKS.forEach(w=>initWeek(w));
+  updateOverall();
+  renderChips();
+  if(curPage==='week')renderWeek();
+  else renderOverview();
+}
+
+loadState();
+curW=findCurWeek();
+render();
+</script>
+</body>
+</html>
